@@ -60,8 +60,8 @@
     "invalid_data": {
       "message": "Invalid notification data: {error}"
     },
-    "no_https_url": {
-      "message": "The picture {path} needs an https address the phone can reach, and Home Assistant has none. Set one under Settings > System > Network, or use a complete https address."
+    "no_image_url": {
+      "message": "The picture {path} needs an address the phone can reach, and Home Assistant has none. Set a local or an external https address under Settings > System > Network, or use a complete address."
     },
     "no_url": {
       "message": "Home Assistant does not know its own address, which {path} needs. Set one under Settings > System > Network, or use a complete address."
@@ -135,7 +135,7 @@
         },
         "image": {
           "name": "Picture",
-          "description": "An https address the phone can reach, or a path on this Home Assistant such as /local/porch.jpg."
+          "description": "An https address, an http address on your own network, or a path on this Home Assistant such as /local/porch.jpg."
         },
         "actions": {
           "name": "Buttons",

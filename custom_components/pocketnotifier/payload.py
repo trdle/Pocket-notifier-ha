@@ -102,19 +102,42 @@ EXTRA_FIELDS = {
 _EXTRA_SCHEMA = vol.Schema(EXTRA_FIELDS, extra=vol.REMOVE_EXTRA)
 
 
-def _absolute(hass: HomeAssistant, address: str, *, https: bool = False) -> str:
+def _absolute(hass: HomeAssistant, address: str) -> str:
     """Complete an address that is a path on this Home Assistant."""
     address = address.strip()
     if not address.startswith("/") or address.startswith("//"):
         return address
     try:
-        return get_url(hass, prefer_external=True, require_ssl=https) + address
+        return get_url(hass, prefer_external=True) + address
     except NoURLAvailableError as err:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
-            translation_key="no_https_url" if https else "no_url",
+            translation_key="no_url",
             translation_placeholders={"path": address.partition("?")[0]},
         ) from err
+
+
+def _absolute_image(hass: HomeAssistant, address: str) -> str:
+    """Complete a picture's address.
+
+    The phones load pictures over plain http from the local network only.
+    """
+    address = address.strip()
+    if not address.startswith("/") or address.startswith("//"):
+        return address
+    for options in (
+        {"prefer_external": True, "require_ssl": True},
+        {"allow_external": False, "allow_cloud": False},
+    ):
+        try:
+            return get_url(hass, **options) + address
+        except NoURLAvailableError:
+            continue
+    raise ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key="no_image_url",
+        translation_placeholders={"path": address.partition("?")[0]},
+    )
 
 
 def _build_action(hass: HomeAssistant, action: dict[str, Any]) -> dict[str, Any]:
@@ -157,7 +180,7 @@ def build_payload(
     if ATTR_URL in fields:
         fields[ATTR_URL] = _absolute(hass, fields[ATTR_URL])
     if ATTR_IMAGE in fields:
-        fields[ATTR_IMAGE] = _absolute(hass, fields[ATTR_IMAGE], https=True)
+        fields[ATTR_IMAGE] = _absolute_image(hass, fields[ATTR_IMAGE])
     if ATTR_ACTIONS in fields:
         fields[ATTR_ACTIONS] = [
             _build_action(hass, action) for action in fields[ATTR_ACTIONS]

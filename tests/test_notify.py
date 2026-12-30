@@ -100,13 +100,31 @@ async def test_everything(hass, entry, service, call) -> None:
 
 async def test_local_address_only(hass, entry, service) -> None:
     hass.config.internal_url = "http://192.168.1.5:8123"
-    await send(hass, message="Hi", actions=[{"label": "Go", "webhook": "go"}])
-    assert sent(service)["actions"][0]["url"] == (
-        "http://192.168.1.5:8123/api/webhook/go"
+    await send(
+        hass,
+        message="Hi",
+        image="/local/a.png",
+        actions=[{"label": "Go", "webhook": "go"}],
     )
+    payload = sent(service)
+    assert payload["actions"][0]["url"] == "http://192.168.1.5:8123/api/webhook/go"
+    assert payload["image"] == "http://192.168.1.5:8123/local/a.png"
+
+
+async def test_picture_never_from_a_public_http_address(hass, entry, service) -> None:
+    hass.config.external_url = "http://home.example:8123"
+    hass.config.internal_url = "http://192.168.1.5:8123"
+    await send(hass, message="Hi", image="/local/a.png")
+    assert sent(service)["image"] == "http://192.168.1.5:8123/local/a.png"
+
+
+async def test_picture_without_any_address(hass, entry, service) -> None:
+    hass.config.internal_url = None
+    hass.config.external_url = "http://home.example:8123"
+    hass.config.api = None
     with pytest.raises(ServiceValidationError) as err:
         await send(hass, message="Hi", image="/local/a.png")
-    assert err.value.translation_key == "no_https_url"
+    assert err.value.translation_key == "no_image_url"
 
 
 @pytest.mark.parametrize(

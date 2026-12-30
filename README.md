@@ -112,7 +112,7 @@ needs a `message`. Everything else is optional.
 | `message` | The text, up to 2,000 characters. |
 | `priority` | `quiet`, `normal` or `urgent`. See [below](#priority). |
 | `url` | Opens when the notification is tapped. |
-| `image` | The `https` address of a picture. |
+| `image` | The address of a picture: `https`, or `http` on your own network. |
 | `actions` | Up to three buttons. See [below](#buttons). |
 | `tag` | Replaces the earlier notification from the same group with the same tag. Up to 64 characters. |
 | `progress` | A progress bar, from 0 to 100. Needs a `tag`. |
@@ -268,11 +268,13 @@ the local one otherwise.
 
 | | With an external `https` address | With only a local `http` address |
 | --- | --- | --- |
-| Pictures from Home Assistant | Work anywhere | Do not work: pictures need `https` |
+| Pictures from Home Assistant | Work anywhere | Work on your home network |
 | Buttons | Work anywhere, if the webhook has `local_only: false` | Work on your home network |
 | Links | Work anywhere | Work on your home network |
 
-Pictures from other `https` addresses work either way.
+Pictures from other `https` addresses work either way. Pictures from an `http`
+address, such as a camera, need an IP address, a name without dots or a name
+ending in `.local`. Away from home the notification arrives without the picture.
 
 ## Upgrade from version 1
 
