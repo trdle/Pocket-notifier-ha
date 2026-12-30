@@ -1,22 +1,158 @@
 {
   "config": {
     "abort": {
-      "already_configured": "A channel with this name is already configured"
+      "reauth_successful": "The new API key is saved.",
+      "reconfigure_successful": "The changes are saved."
     },
     "error": {
-      "invalid_name": "Enter a name that contains at least one letter or number"
+      "cannot_connect": "PocketNotifier could not be reached. Check that Home Assistant is online and try again.",
+      "invalid_auth": "PocketNotifier does not recognize this API key. Copy the whole key, starting with pn_, and try again.",
+      "invalid_name": "Enter a name with at least one letter or number.",
+      "name_in_use": "There is already a notify action with this name. Choose another name."
     },
     "step": {
       "user": {
-        "title": "Add a PocketNotifier channel",
-        "description": "Each channel maps to one PocketNotifier API key and is exposed as its own notify action, for example notify.living_room.",
+        "title": "Add a notification group",
+        "description": "In PocketNotifier, each notification group has its own API key. Open the app or [the website]({web_url}), create a group or pick one you have, and copy its key.\n\nThe key is checked when you submit. Nothing is sent to your phone.",
         "data": {
-          "name": "Channel name",
+          "name": "Name",
           "api_key": "API key"
         },
         "data_description": {
-          "name": "Used to build the service name, e.g. \"Living Room\" becomes notify.living_room.",
-          "api_key": "The PocketNotifier API key for this channel. It is not validated now — delivery failures are logged when a notification is sent."
+          "name": "Becomes the name of the action: \"Living Room\" gives notify.living_room.",
+          "api_key": "Starts with pn_."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the notification group",
+        "description": "If you change the name, the notify action is renamed too, so update the automations that use it.",
+        "data": {
+          "name": "Name",
+          "api_key": "API key"
+        },
+        "data_description": {
+          "name": "Becomes the name of the action: \"Living Room\" gives notify.living_room.",
+          "api_key": "Starts with pn_. Copy it from the group in the app or on [the website]({web_url})."
+        }
+      },
+      "reauth_confirm": {
+        "title": "New API key needed",
+        "description": "PocketNotifier no longer accepts the API key for {name}. The group may have been deleted, or its key replaced. Copy a current key from the app or [the website]({web_url}).",
+        "data": {
+          "api_key": "API key"
+        },
+        "data_description": {
+          "api_key": "Starts with pn_."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "body_needs_post": {
+      "message": "A button can only have a body when its method is post."
+    },
+    "cannot_connect": {
+      "message": "PocketNotifier could not be reached: {error}"
+    },
+    "invalid_auth": {
+      "message": "PocketNotifier does not recognize the API key of this group. Enter a new one under Settings > Devices & services."
+    },
+    "invalid_data": {
+      "message": "Invalid notification data: {error}"
+    },
+    "no_https_url": {
+      "message": "The picture {path} needs an https address the phone can reach, and Home Assistant has none. Set one under Settings > System > Network, or use a complete https address."
+    },
+    "no_url": {
+      "message": "Home Assistant does not know its own address, which {path} needs. Set one under Settings > System > Network, or use a complete address."
+    },
+    "nothing_to_send": {
+      "message": "Enter a title or a message."
+    },
+    "progress_needs_tag": {
+      "message": "Progress needs a tag, so that each update replaces the one before it."
+    },
+    "rate_limited": {
+      "message": "Too many notifications in a short time. Wait a moment, and send updates less often."
+    },
+    "refused": {
+      "message": "PocketNotifier refused the notification (HTTP {status}): {reason}"
+    }
+  },
+  "selector": {
+    "actions": {
+      "fields": {
+        "label": {
+          "name": "Label",
+          "description": "The text on the button, up to 40 characters."
+        },
+        "webhook": {
+          "name": "Webhook ID",
+          "description": "Runs the automation that has a webhook trigger with this ID. Use this or an address."
+        },
+        "url": {
+          "name": "Address",
+          "description": "The address to open or call. A path such as /lovelace/cameras points to this Home Assistant."
+        },
+        "method": {
+          "name": "Method",
+          "description": "What the button does with an address. Without a choice, it opens on the phone."
+        },
+        "body": {
+          "name": "Body",
+          "description": "Text or JSON to send along. Only for a webhook or a POST."
+        }
+      }
+    },
+    "priority": {
+      "options": {
+        "quiet": "Quiet",
+        "normal": "Normal",
+        "urgent": "Urgent"
+      }
+    }
+  },
+  "services": {
+    "send": {
+      "name": "Send a notification",
+      "description": "Sends a notification to your phones, with an optional picture, buttons and progress bar.",
+      "fields": {
+        "title": {
+          "name": "Title",
+          "description": "The first line of the notification."
+        },
+        "message": {
+          "name": "Message",
+          "description": "The text of the notification. A title or a message is required."
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "Quiet arrives without sound or banner. Urgent gets through Focus and Do Not Disturb where the phone allows it."
+        },
+        "url": {
+          "name": "Link",
+          "description": "Opens when the notification is tapped. A path such as /lovelace/cameras points to this Home Assistant."
+        },
+        "image": {
+          "name": "Picture",
+          "description": "An https address the phone can reach, or a path on this Home Assistant such as /local/porch.jpg."
+        },
+        "actions": {
+          "name": "Buttons",
+          "description": "Up to three buttons that open an address, call it, or run an automation."
+        },
+        "tag": {
+          "name": "Tag",
+          "description": "Replaces the earlier notification from this group with the same tag."
+        },
+        "progress": {
+          "name": "Progress",
+          "description": "Shows a progress bar that later updates move. Needs a tag. 100 finishes it."
+        }
+      },
+      "sections": {
+        "updates": {
+          "name": "Replace and progress"
         }
       }
     }

@@ -1,0 +1,79 @@
+send:
+  target:
+    entity:
+      domain: notify
+      integration: pocketnotifier
+  fields:
+    title:
+      example: Front door
+      selector:
+        text:
+    message:
+      example: Someone is at the door
+      selector:
+        text:
+          multiline: true
+    priority:
+      example: urgent
+      selector:
+        select:
+          translation_key: priority
+          options:
+            - quiet
+            - normal
+            - urgent
+    url:
+      example: /lovelace/cameras
+      selector:
+        text:
+    image:
+      example: https://example.com/porch.jpg
+      selector:
+        text:
+    actions:
+      example: '[{"label": "Unlock", "webhook": "unlock-front-door"}]'
+      selector:
+        object:
+          multiple: true
+          label_field: label
+          description_field: url
+          translation_key: actions
+          fields:
+            label:
+              required: true
+              selector:
+                text:
+            webhook:
+              selector:
+                text:
+            url:
+              selector:
+                text:
+            method:
+              selector:
+                select:
+                  options:
+                    - value: open
+                      label: Open on the phone
+                    - value: get
+                      label: Call with GET
+                    - value: post
+                      label: Call with POST
+            body:
+              selector:
+                text:
+                  multiline: true
+    updates:
+      collapsed: true
+      fields:
+        tag:
+          example: washing-machine
+          selector:
+            text:
+        progress:
+          example: 40
+          selector:
+            number:
+              min: 0
+              max: 100
+              unit_of_measurement: "%"

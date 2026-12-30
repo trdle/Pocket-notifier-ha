@@ -4,23 +4,33 @@ from typing import Final
 
 DOMAIN: Final = "pocketnotifier"
 
-# Key under which the original HA config is stored, so the notify platform
-# can be loaded via discovery (mirrors the upstream Pushover pattern).
 DATA_HASS_CONFIG: Final = "pocketnotifier_hass_config"
 
 DEFAULT_NAME: Final = "PocketNotifier"
 
-# PocketNotifier relay endpoint that fans a notification out to the phones
-# subscribed to the channel identified by the API key.
-API_URL: Final = "https://pocketnotifier.vanmo.se/api/notify"
+WEB_URL: Final = "https://pocketnotifier.vanmo.se"
+API_URL: Final = f"{WEB_URL}/api/notify"
+API_KEY_HEADER: Final = "X-Api-Key"
 
-# Header used to authenticate the channel.
-ATTR_API_KEY_HEADER: Final = "X-Api-Key"
+SERVICE_SEND: Final = "send"
 
-# Optional fields that can be passed through the notify service `data` dict.
 ATTR_URL: Final = "url"
 ATTR_PRIORITY: Final = "priority"
+ATTR_IMAGE: Final = "image"
+ATTR_ACTIONS: Final = "actions"
+ATTR_TAG: Final = "tag"
+ATTR_PROGRESS: Final = "progress"
 
-# Allowed values for the optional `priority` field. The relay defaults to
-# "normal" when omitted.
+ATTR_LABEL: Final = "label"
+ATTR_METHOD: Final = "method"
+ATTR_BODY: Final = "body"
+ATTR_WEBHOOK: Final = "webhook"
+
 PRIORITIES: Final = ("quiet", "normal", "urgent")
+METHODS: Final = ("open", "get", "post")
+
+# The service's own limits, checked here so that the error names the field.
+MAX_ACTIONS: Final = 3
+MAX_LABEL_LENGTH: Final = 40
+MAX_ACTION_BODY_BYTES: Final = 1000
+MAX_TAG_LENGTH: Final = 64

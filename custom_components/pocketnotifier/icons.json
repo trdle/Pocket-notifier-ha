@@ -1,0 +1,17 @@
+{
+  "entity": {
+    "notify": {
+      "group": {
+        "default": "mdi:cellphone-message"
+      }
+    }
+  },
+  "services": {
+    "send": {
+      "service": "mdi:cellphone-message",
+      "sections": {
+        "updates": "mdi:progress-clock"
+      }
+    }
+  }
+}

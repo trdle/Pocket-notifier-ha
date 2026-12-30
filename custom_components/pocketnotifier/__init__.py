@@ -1,74 +1,109 @@
 """The PocketNotifier integration.
 
-Each config entry represents a single PocketNotifier channel (one API key +
-a human-readable name) and is exposed as a legacy ``notify.<channel_name>``
-service via discovery. This mirrors the pattern used by the upstream Pushover
-integration, which is deliberately chosen over the modern notify *entity*
-platform because only the legacy platform supports the ``data: {url: ...}``
-passthrough that PocketNotifier relies on.
+Each config entry is one notification group: an API key and a name. It is
+offered both as the legacy ``notify.<name>`` action, whose ``data`` block carries
+the extra fields, and as a notify entity, which ``notify.send_message`` and
+``pocketnotifier.send`` target.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.components.notify import (
+    ATTR_MESSAGE,
+    ATTR_TITLE,
+    DOMAIN as NOTIFY_DOMAIN,
+    BaseNotificationService,
+)
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_API_KEY, CONF_NAME, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv, discovery
+from homeassistant.helpers import config_validation as cv, discovery, service
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DATA_HASS_CONFIG, DOMAIN
+from .api import InvalidApiKey, async_send
+from .const import DATA_HASS_CONFIG, DOMAIN, SERVICE_SEND
+from .payload import EXTRA_FIELDS, build_payload
 
-# This integration is only configurable through the UI (config entries).
+PLATFORMS = [Platform.NOTIFY]
+
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+SEND_FIELDS = {
+    vol.Optional(ATTR_TITLE): cv.string,
+    vol.Optional(ATTR_MESSAGE): cv.string,
+    **EXTRA_FIELDS,
+}
+
+
+@dataclass
+class PocketNotifierData:
+    """What a loaded config entry holds."""
+
+    notify_service: BaseNotificationService | None = None
+
+
+type PocketNotifierConfigEntry = ConfigEntry[PocketNotifierData]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the PocketNotifier component."""
-    # Stash the global HA config so the notify platform can be loaded through
-    # discovery during async_setup_entry.
     hass.data[DATA_HASS_CONFIG] = config
+    service.async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        SERVICE_SEND,
+        entity_domain=NOTIFY_DOMAIN,
+        schema=SEND_FIELDS,
+        func="async_send",
+    )
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up PocketNotifier from a config entry.
-
-    No API key validation is performed here by design: any key is accepted and
-    delivery failures only surface (and are logged) when a notification is
-    actually sent.
-    """
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = entry.data[CONF_API_KEY]
-
-    # `async_setup` always runs before any `async_setup_entry`, so
-    # DATA_HASS_CONFIG is guaranteed to be present here.
+async def async_setup_entry(
+    hass: HomeAssistant, entry: PocketNotifierConfigEntry
+) -> bool:
+    """Set up PocketNotifier from a config entry."""
+    entry.runtime_data = PocketNotifierData()
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     hass.async_create_task(
         discovery.async_load_platform(
             hass,
             Platform.NOTIFY,
             DOMAIN,
-            {
-                CONF_NAME: entry.data[CONF_NAME],
-                "entry_id": entry.entry_id,
-            },
+            {CONF_NAME: entry.data[CONF_NAME], "entry_id": entry.entry_id},
             hass.data[DATA_HASS_CONFIG],
         )
     )
-
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload a config entry.
-
-    The legacy notify platform exposes no hook to unregister a single
-    ``notify.<name>`` service; its only reset entry point
-    (``notify.legacy.async_reset_platform``) is domain-wide and would tear
-    down *every* channel at once, so we intentionally do not call it. We drop
-    the stored API key; the already-constructed service captured its key at
-    build time and never re-reads ``hass.data``, so it keeps working and will
-    not error until the next restart. Re-adding a channel with the same name
-    simply re-registers the service with the new key. This matches the
-    upstream Pushover behaviour.
-    """
-    hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+async def async_unload_entry(
+    hass: HomeAssistant, entry: PocketNotifierConfigEntry
+) -> bool:
+    """Unload a config entry."""
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    if notify_service := entry.runtime_data.notify_service:
+        await notify_service.async_unregister_services()
     return True
+
+
+async def async_notify(
+    hass: HomeAssistant,
+    entry: PocketNotifierConfigEntry,
+    title: str,
+    message: str,
+    extra: Any = None,
+) -> None:
+    """Send a notification through a group."""
+    payload = build_payload(hass, title, message, extra)
+    try:
+        await async_send(hass, entry.data[CONF_API_KEY], payload)
+    except InvalidApiKey:
+        entry.async_start_reauth(hass)
+        raise

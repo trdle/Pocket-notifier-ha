@@ -2,56 +2,27 @@
 
 from __future__ import annotations
 
-import asyncio
-import logging
 from typing import Any
-
-import aiohttp
 
 from homeassistant.components.notify import (
     ATTR_DATA,
     ATTR_TITLE,
     ATTR_TITLE_DEFAULT,
     BaseNotificationService,
+    NotifyEntity,
+    NotifyEntityFeature,
 )
+from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
-from .const import (
-    ATTR_API_KEY_HEADER,
-    ATTR_PRIORITY,
-    ATTR_URL,
-    API_URL,
-    DOMAIN,
-    PRIORITIES,
-)
+from . import PocketNotifierConfigEntry, async_notify
+from .const import DOMAIN, WEB_URL
 
-_LOGGER = logging.getLogger(__name__)
-
-# Be generous: the relay fans out to multiple phones.
-_TIMEOUT = aiohttp.ClientTimeout(total=10)
-
-
-def _coerce_priority(value: Any) -> str:
-    """Validate and normalise the optional `priority` value.
-
-    Accepts the documented relay inputs: the strings "quiet"/"normal"/"urgent"
-    (case-insensitive) and booleans (``True`` -> "urgent", ``False`` ->
-    "normal"). Anything else raises ``ServiceValidationError``.
-    """
-    # `bool` must be handled before any string/number checks (bool is an int).
-    if isinstance(value, bool):
-        return "urgent" if value else "normal"
-    if isinstance(value, str):
-        normalized = value.strip().lower()
-        if normalized in PRIORITIES:
-            return normalized
-    raise ServiceValidationError(
-        f"Invalid PocketNotifier priority {value!r}. "
-        f"Allowed values: {', '.join(PRIORITIES)} (or a boolean; true = urgent)."
-    )
+PARALLEL_UPDATES = 0
 
 
 async def async_get_service(
@@ -62,61 +33,78 @@ async def async_get_service(
     """Get the PocketNotifier notification service."""
     if discovery_info is None:
         return None
+    entry: PocketNotifierConfigEntry | None = hass.config_entries.async_get_entry(
+        discovery_info["entry_id"]
+    )
+    if entry is None:
+        return None
+    notify_service = PocketNotifierNotificationService(entry)
+    entry.runtime_data.notify_service = notify_service
+    return notify_service
 
-    api_key: str = hass.data[DOMAIN][discovery_info["entry_id"]]
-    return PocketNotifierNotificationService(hass, api_key)
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: PocketNotifierConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Set up the notify entity."""
+    async_add_entities([PocketNotifierEntity(entry)])
 
 
 class PocketNotifierNotificationService(BaseNotificationService):
-    """Implement the notification service for a PocketNotifier channel."""
+    """The ``notify.<name>`` action of a group."""
 
-    def __init__(self, hass: HomeAssistant, api_key: str) -> None:
+    def __init__(self, entry: PocketNotifierConfigEntry) -> None:
         """Initialize the service."""
-        self._hass = hass
-        self._api_key = api_key
+        self._entry = entry
 
     async def async_send_message(self, message: str = "", **kwargs: Any) -> None:
-        """Send a notification to the PocketNotifier channel."""
-        title = kwargs.get(ATTR_TITLE) or ATTR_TITLE_DEFAULT
+        """Send a notification."""
+        await async_notify(
+            self.hass,
+            self._entry,
+            kwargs.get(ATTR_TITLE) or ATTR_TITLE_DEFAULT,
+            message,
+            kwargs.get(ATTR_DATA),
+        )
 
-        # `data` should be a mapping, but a caller can pass anything via the
-        # service `data` field; guard against non-dict values.
-        data = kwargs.get(ATTR_DATA)
-        if not isinstance(data, dict):
-            data = {}
 
-        payload: dict[str, Any] = {"title": title, "body": message}
-        # `url` is optional and only passed through when supplied via the
-        # service `data` field, e.g. `data: {url: "https://..."}`. An empty
-        # string is treated the same as "no url".
-        if url := data.get(ATTR_URL):
-            payload[ATTR_URL] = url
+class PocketNotifierEntity(NotifyEntity):
+    """The notify entity of a group."""
 
-        # `priority` is optional; omit it when not supplied so the relay applies
-        # its own default ("normal"). A bool `False` is a valid value, so check
-        # explicitly for absence rather than using a truthiness test.
-        priority = data.get(ATTR_PRIORITY)
-        if priority is not None and priority != "":
-            payload[ATTR_PRIORITY] = _coerce_priority(priority)
+    _attr_has_entity_name = True
+    _attr_name = None
+    _attr_translation_key = "group"
+    _attr_supported_features = NotifyEntityFeature.TITLE
 
-        session = async_get_clientsession(self._hass)
-        try:
-            # `allow_redirects=False` keeps the X-Api-Key header from being
-            # replayed to a redirect target if the relay ever returns a 3xx.
-            async with session.post(
-                API_URL,
-                headers={ATTR_API_KEY_HEADER: self._api_key},
-                json=payload,
-                timeout=_TIMEOUT,
-                allow_redirects=False,
-            ) as response:
-                response.raise_for_status()
-        except aiohttp.ClientResponseError as err:
-            raise HomeAssistantError(
-                f"PocketNotifier returned HTTP {err.status} ({err.message}). "
-                "Check that the channel API key is correct."
-            ) from err
-        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
-            raise HomeAssistantError(
-                f"Error sending PocketNotifier notification: {err}"
-            ) from err
+    def __init__(self, entry: PocketNotifierConfigEntry) -> None:
+        """Initialize the entity."""
+        self._entry = entry
+        self._attr_unique_id = entry.entry_id
+        self._attr_device_info = DeviceInfo(
+            entry_type=DeviceEntryType.SERVICE,
+            identifiers={(DOMAIN, entry.entry_id)},
+            name=entry.data[CONF_NAME],
+            manufacturer="PocketNotifier",
+            configuration_url=WEB_URL,
+        )
+
+    async def async_send_message(
+        self, message: str, title: str | None = None, extra: Any = None
+    ) -> None:
+        """Send a notification."""
+        if title is None:
+            title = ATTR_TITLE_DEFAULT
+        await async_notify(self.hass, self._entry, title, message, extra)
+
+    async def async_send(
+        self, title: str = "", message: str = "", **extra: Any
+    ) -> None:
+        """Send a notification from pocketnotifier.send."""
+        if not title.strip() and not message.strip():
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="nothing_to_send"
+            )
+        # Goes through the base class, which records when it was last used.
+        await self._async_send_message(message=message, title=title, extra=extra)
