@@ -294,7 +294,7 @@ Your groups and automations keep working. What is different:
 | "Free plan limit reached" | The free plan has 100 notifications a month. The count starts over on the 1st. |
 | "Too many notifications in a short time" | Send updates less often. |
 | Sent without an error, but nothing on the phone | Check that the phone is signed in to the same account and that notifications are allowed for the app. |
-| No picture | Open the address in the phone's browser with Wi-Fi off. If it does not load there, the app cannot load it either. |
+| No picture | Open the address in the phone's browser with Wi-Fi off. If it does not load there, the app cannot load it either. Home Assistant's log says so when a picture was left out because of its address. |
 | A button does nothing | Check that the webhook ID is the same in both automations, that the trigger allows `POST`, and that `local_only` is `false` if you are away from home. |
 
 Failed notifications are explained in the trace of the automation and under

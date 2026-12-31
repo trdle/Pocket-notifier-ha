@@ -8,6 +8,7 @@
       "cannot_connect": "PocketNotifier could not be reached. Check that Home Assistant is online and try again.",
       "invalid_auth": "PocketNotifier does not recognize this API key. Copy the whole key, starting with pn_, and try again.",
       "invalid_name": "Enter a name with at least one letter or number.",
+      "key_in_use": "This API key is already added to Home Assistant. Use the key of another group.",
       "name_in_use": "There is already a notify action with this name. Choose another name."
     },
     "step": {
@@ -59,9 +60,6 @@
     },
     "invalid_data": {
       "message": "Invalid notification data: {error}"
-    },
-    "no_image_url": {
-      "message": "The picture {path} needs an address the phone can reach, and Home Assistant has none. Set a local or an external https address under Settings > System > Network, or use a complete address."
     },
     "no_url": {
       "message": "Home Assistant does not know its own address, which {path} needs. Set one under Settings > System > Network, or use a complete address."

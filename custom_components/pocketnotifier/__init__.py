@@ -27,16 +27,19 @@ from homeassistant.helpers.typing import ConfigType
 
 from .api import InvalidApiKey, async_send
 from .const import DATA_HASS_CONFIG, DOMAIN, SERVICE_SEND
-from .payload import EXTRA_FIELDS, build_payload
+from .payload import EXTRA_FIELDS, build_payload, or_blank
 
 PLATFORMS = [Platform.NOTIFY]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 SEND_FIELDS = {
-    vol.Optional(ATTR_TITLE): cv.string,
-    vol.Optional(ATTR_MESSAGE): cv.string,
-    **EXTRA_FIELDS,
+    field: or_blank(validator)
+    for field, validator in {
+        vol.Optional(ATTR_TITLE): cv.string,
+        vol.Optional(ATTR_MESSAGE): cv.string,
+        **EXTRA_FIELDS,
+    }.items()
 }
 
 

@@ -77,3 +77,14 @@ async def test_reauth(hass, entry, aioclient_mock) -> None:
     assert result["reason"] == "reauth_successful"
     assert entry.data == {"name": "Living Room", "api_key": "pn_new"}
     assert hass.services.has_service("notify", "living_room")
+
+
+async def test_key_of_another_group(hass, entry, aioclient_mock) -> None:
+    aioclient_mock.post(API_URL, **REFUSED_EMPTY_MESSAGE)
+    result = await start(hass, key="pn_test")
+    assert result["errors"] == {"api_key": "key_in_use"}
+    flow = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], {"name": "Hall", "api_key": "pn_test"}
+    )
+    assert result["reason"] == "reconfigure_successful"

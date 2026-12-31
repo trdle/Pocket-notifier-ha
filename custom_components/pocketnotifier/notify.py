@@ -99,10 +99,11 @@ class PocketNotifierEntity(NotifyEntity):
         await async_notify(self.hass, self._entry, title, message, extra)
 
     async def async_send(
-        self, title: str = "", message: str = "", **extra: Any
+        self, title: str | None = None, message: str | None = None, **extra: Any
     ) -> None:
         """Send a notification from pocketnotifier.send."""
-        if not title.strip() and not message.strip():
+        title, message = title or "", message or ""
+        if not title and not message:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="nothing_to_send"
             )

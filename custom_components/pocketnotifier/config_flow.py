@@ -60,7 +60,7 @@ class PocketNotifierConfigFlow(ConfigFlow, domain=DOMAIN):
             user_input = _stripped(user_input)
             errors = self._name_errors(
                 user_input[CONF_NAME], entry
-            ) or await self._key_errors(user_input[CONF_API_KEY])
+            ) or await self._key_errors(user_input[CONF_API_KEY], entry)
             if not errors:
                 return self.async_update_reload_and_abort(
                     entry, title=user_input[CONF_NAME], data_updates=user_input
@@ -83,7 +83,7 @@ class PocketNotifierConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             user_input = _stripped(user_input)
-            errors = await self._key_errors(user_input[CONF_API_KEY])
+            errors = await self._key_errors(user_input[CONF_API_KEY], entry)
             if not errors:
                 return self.async_update_reload_and_abort(
                     entry, data_updates=user_input
@@ -124,8 +124,16 @@ class PocketNotifierConfigFlow(ConfigFlow, domain=DOMAIN):
             return {CONF_NAME: "name_in_use"}
         return {}
 
-    async def _key_errors(self, api_key: str) -> dict[str, str]:
-        """Check an API key with the service."""
+    async def _key_errors(
+        self, api_key: str, current: ConfigEntry | None = None
+    ) -> dict[str, str]:
+        """Check that no other group has an API key, and that the service knows it."""
+        if any(
+            entry.data[CONF_API_KEY] == api_key
+            for entry in self._async_current_entries()
+            if not current or entry.entry_id != current.entry_id
+        ):
+            return {CONF_API_KEY: "key_in_use"}
         try:
             await async_check_api_key(self.hass, api_key)
         except InvalidApiKey:

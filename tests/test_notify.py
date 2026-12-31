@@ -1,9 +1,12 @@
 """Tests for sending."""
 
+from datetime import date
+
 import pytest
 import voluptuous as vol
 
 from custom_components.pocketnotifier.const import API_URL, DOMAIN
+from homeassistant.components.http import ApiConfig
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import translation
@@ -118,13 +121,82 @@ async def test_picture_never_from_a_public_http_address(hass, entry, service) ->
     assert sent(service)["image"] == "http://192.168.1.5:8123/local/a.png"
 
 
-async def test_picture_without_any_address(hass, entry, service) -> None:
+async def test_name_the_phones_do_not_take_for_local(hass, entry, service) -> None:
+    hass.config.external_url = None
+    hass.config.internal_url = "http://homeassistant.lan:8123"
+    hass.config.api = ApiConfig("192.168.1.5", "homeassistant.lan", 8123, False)
+    await send(
+        hass,
+        message="Hi",
+        image="/local/a.png",
+        actions=[
+            {"label": "Go", "webhook": "go"},
+            {"label": "Open", "url": "/lovelace/0"},
+        ],
+    )
+    payload = sent(service)
+    assert payload["image"] == "http://192.168.1.5:8123/local/a.png"
+    assert payload["actions"][0]["url"] == "http://192.168.1.5:8123/api/webhook/go"
+    assert payload["actions"][1]["url"] == "http://homeassistant.lan:8123/lovelace/0"
+
+
+@pytest.mark.parametrize(
+    "image",
+    [
+        "/local/a.png?token=secret",
+        "http://camera.lan/a.png?token=secret",
+        "http://8.8.8.8/a.png?token=secret",
+        "media-source://camera/a?token=secret",
+        "a.png",
+        "http://[?token=secret",
+    ],
+)
+async def test_message_goes_without_a_picture_no_phone_can_load(
+    hass, entry, service, caplog, image
+) -> None:
     hass.config.internal_url = None
     hass.config.external_url = "http://home.example:8123"
     hass.config.api = None
-    with pytest.raises(ServiceValidationError) as err:
-        await send(hass, message="Hi", image="/local/a.png")
-    assert err.value.translation_key == "no_image_url"
+    await send(hass, message="Hi", image=image)
+    assert sent(service) == {"title": "", "body": "Hi"}
+    assert "Sent without the picture" in caplog.text
+    assert "token=secret" not in caplog.text.split("Sent without the picture")[1]
+
+
+@pytest.mark.parametrize(
+    "image",
+    [
+        "https://a.se/b.png",
+        "http://10.0.0.2/b.png",
+        "http://100.64.0.9/b.png",
+        "http://[fe80::1]/b.png",
+        "http://nas/b.png",
+        "http://camera.local/b.png",
+    ],
+)
+async def test_picture_kept(hass, entry, service, image) -> None:
+    await send(hass, message="Hi", image=image)
+    assert sent(service)["image"] == image
+
+
+@pytest.mark.parametrize("blank", [None, "", " "])
+async def test_blank_fields_from_the_form(hass, entry, service, blank) -> None:
+    names = ("title", "url", "priority", "image", "actions", "tag", "progress")
+    await send(hass, message="Hi", **dict.fromkeys(names, blank))
+    assert sent(service) == {"title": "", "body": "Hi"}
+
+
+async def test_long_texts_are_cut(hass, entry, service) -> None:
+    await send(hass, title="t" * 5000, message="a" + "\N{BELL}" * 20000)
+    # A character that would be split at the limit goes.
+    assert sent(service) == {"title": "t" * 200, "body": "a" + "\N{BELL}" * 999}
+
+
+async def test_date_in_a_button_body(hass, entry, service) -> None:
+    action = {"label": "Go", "webhook": "go", "body": {"day": date(2026, 1, 2)}}
+    hass.config.internal_url = "http://192.168.1.5:8123"
+    await send(hass, message="Hi", actions=[action])
+    assert sent(service)["actions"][0]["body"] == '{"day": "2026-01-02"}'
 
 
 @pytest.mark.parametrize(
